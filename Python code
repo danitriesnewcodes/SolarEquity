@@ -1,0 +1,660 @@
+
+# ============================================================
+# SOLAREQUITY LITE
+# Renewable Energy for Underserved Communities
+# ============================================================
+# Sustainable Development Goals:
+# SDG 7  - Affordable and Clean Energy
+# SDG 10 - Reduced Inequalities
+# SDG 11 - Sustainable Cities and Communities
+# SDG 13 - Climate Action
+# ============================================================
+
+import math
+import csv
+from pathlib import Path
+
+
+# ============================================================
+# 1. PROJECT PARAMETERS
+# ============================================================
+
+BUDGET = 1000000
+COVERAGE = 0.80
+PANEL_KW = 0.55
+PERFORMANCE_RATIO = 0.80
+BACKUP_HOURS = 4
+
+SOLAR_COST = 50000
+BATTERY_COST = 15000
+TARIFF = 7.0
+EMISSION_FACTOR = 0.675
+
+OUTPUT = Path("SolarEquity_Results")
+
+
+# ============================================================
+# 2. COMMUNITY DATASET
+# ============================================================
+# Synthetic demonstration data
+#
+# Parameters:
+# Community name
+# Number of households
+# Daily electricity consumption per household
+# Peak solar hours
+# Economic vulnerability
+# Electricity unreliability
+# Energy access deficit
+# Critical infrastructure requirements
+# Climate vulnerability
+# ============================================================
+
+COMMUNITIES = [
+
+    ("Community A", 40, 1.5, 4.5,
+     90, 85, 80, 75, 65),
+
+    ("Community B", 65, 2.0, 4.8,
+     70, 65, 60, 80, 50),
+
+    ("Community C", 30, 1.2, 4.1,
+     95, 90, 85, 70, 80),
+
+    ("Community D", 80, 2.5, 5.0,
+     40, 35, 30, 50, 40),
+
+    ("Community E", 50, 1.8, 4.3,
+     60, 55, 50, 65, 70)
+]
+
+
+# ============================================================
+# 3. COMMUNITY VULNERABILITY ASSESSMENT
+# ============================================================
+
+def analyse():
+
+    rows = []
+
+    for name, homes, demand, sun, p, r, a, i, v in COMMUNITIES:
+
+        # SolarEquity Vulnerability Index
+
+        score = (
+            0.30 * p
+            + 0.25 * r
+            + 0.20 * a
+            + 0.15 * i
+            + 0.10 * v
+        )
+
+        # Daily community electricity demand
+
+        daily = homes * demand
+
+        # Required solar panels
+
+        panels = math.ceil(
+            daily * COVERAGE /
+            (
+                sun
+                * PERFORMANCE_RATIO
+                * PANEL_KW
+            )
+        )
+
+        # Battery capacity per solar panel package
+
+        battery_per_panel = (
+            daily / 24
+            * BACKUP_HOURS
+            / (0.8 * 0.9)
+            / panels
+        )
+
+        # Installation cost per solar panel package
+
+        unit_cost = (
+            PANEL_KW * SOLAR_COST
+            + battery_per_panel * BATTERY_COST
+        )
+
+        rows.append({
+
+            "community": name,
+
+            "households": homes,
+
+            "daily_demand": daily,
+
+            "sun_hours": sun,
+
+            "SEVI": score,
+
+            "required_panels": panels,
+
+            "battery_per_panel":
+                battery_per_panel,
+
+            "cost_per_panel_package":
+                unit_cost,
+
+            "required_cost":
+                panels * unit_cost
+        })
+
+
+    # ========================================================
+    # 4. PRIORITY-BASED RESOURCE ALLOCATION
+    # ========================================================
+
+    # Communities with higher vulnerability
+    # receive funding priority.
+
+    rows.sort(
+        key=lambda x: x["SEVI"],
+        reverse=True
+    )
+
+    remaining = BUDGET
+
+    for row in rows:
+
+        # Determine affordable whole solar panel packages
+
+        n = min(
+
+            row["required_panels"],
+
+            math.floor(
+                remaining /
+                row["cost_per_panel_package"]
+            )
+        )
+
+        # Calculate allocated budget
+
+        spent = (
+            n * row["cost_per_panel_package"]
+        )
+
+        remaining = max(
+            0,
+            remaining - spent
+        )
+
+        # Fraction of required infrastructure funded
+
+        fraction = (
+            n / row["required_panels"]
+        )
+
+
+        # ====================================================
+        # 5. RENEWABLE ENERGY GENERATION
+        # ====================================================
+
+        energy = min(
+
+            n
+            * PANEL_KW
+            * row["sun_hours"]
+            * PERFORMANCE_RATIO,
+
+            row["daily_demand"]
+            * COVERAGE
+            * fraction
+
+        ) * 365
+
+
+        # ====================================================
+        # 6. FINANCIAL AND ENVIRONMENTAL ANALYSIS
+        # ====================================================
+
+        savings = energy * TARIFF
+
+        row.update({
+
+            "funded_panels":
+                n,
+
+            "funded_solar_kw":
+                n * PANEL_KW,
+
+            "funded_battery_kwh":
+                n * row["battery_per_panel"],
+
+            "allocated_budget":
+                spent,
+
+            "household_equivalents":
+                row["households"] * fraction,
+
+            "annual_energy_kwh":
+                energy,
+
+            "annual_co2_tonnes":
+                energy * EMISSION_FACTOR / 1000,
+
+            "annual_savings":
+                savings,
+
+            "payback_years":
+                spent / savings
+                if savings > 0
+                else None,
+
+            "ten_year_net_savings":
+                10 * savings - spent
+        })
+
+    return rows
+
+
+# ============================================================
+# 7. AUTOMATIC SUSTAINABILITY REPORT GENERATION
+# ============================================================
+
+def save_reports(rows):
+
+    OUTPUT.mkdir(exist_ok=True)
+
+    # Create CSV report
+
+    with (OUTPUT / "community_results.csv").open(
+
+        "w",
+        newline="",
+        encoding="utf-8"
+
+    ) as f:
+
+        writer = csv.DictWriter(
+
+            f,
+
+            fieldnames=list(rows[0])
+        )
+
+        writer.writeheader()
+
+        writer.writerows(rows)
+
+
+    # Calculate combined community results
+
+    total = lambda key: sum(
+        r[key] for r in rows
+    )
+
+
+    # Generate sustainability summary
+
+    report = "\n".join([
+
+        "============================================",
+
+        "SOLAREQUITY LITE",
+
+        "SUSTAINABILITY IMPACT REPORT",
+
+        "============================================",
+
+        "",
+
+        "Synthetic community data.",
+
+        "All results are simulated planning estimates.",
+
+        "",
+
+        f"Available budget: "
+        f"INR {BUDGET:,.2f}",
+
+        f"Allocated budget: "
+        f"INR {total('allocated_budget'):,.2f}",
+
+        f"Unused budget: "
+        f"INR {BUDGET-total('allocated_budget'):,.2f}",
+
+        f"Household equivalents supported: "
+        f"{total('household_equivalents'):.2f}",
+
+        f"Funded solar panels: "
+        f"{total('funded_panels')}",
+
+        f"Solar capacity: "
+        f"{total('funded_solar_kw'):.2f} kW",
+
+        f"Battery storage capacity: "
+        f"{total('funded_battery_kwh'):.2f} kWh",
+
+        f"Annual useful solar energy: "
+        f"{total('annual_energy_kwh'):,.2f} kWh",
+
+        f"Annual potential CO2 reduction: "
+        f"{total('annual_co2_tonnes'):.2f} tonnes",
+
+        f"Annual potential electricity savings: "
+        f"INR {total('annual_savings'):,.2f}",
+
+        f"10-year potential CO2 reduction: "
+        f"{10*total('annual_co2_tonnes'):.2f} tonnes",
+
+        f"10-year potential net savings: "
+        f"INR {total('ten_year_net_savings'):,.2f}",
+
+        "",
+
+        "============================================",
+
+        "SUSTAINABLE DEVELOPMENT GOALS",
+
+        "============================================",
+
+        "SDG 7: Affordable and Clean Energy",
+
+        "SDG 10: Reduced Inequalities",
+
+        "SDG 11: Sustainable Cities and Communities",
+
+        "SDG 13: Climate Action",
+
+        "",
+
+        "============================================",
+
+        "PROJECT LIMITATIONS",
+
+        "============================================",
+
+        "The community dataset is synthetic.",
+
+        "Vulnerability weights and costs are illustrative.",
+
+        "Allocation uses a greedy priority-based rule.",
+
+        "Assumes constant renewable energy generation.",
+
+        "Assumes full use of modelled solar energy.",
+
+        "Assumes solar electricity replaces grid electricity.",
+
+        "Maintenance and financing costs are excluded.",
+
+        "Equipment degradation is excluded.",
+
+        "Battery replacement costs are excluded.",
+
+        "Lifecycle emissions are excluded.",
+
+        "Battery sizing is based on average electricity demand.",
+
+        "Actual installations require engineering validation.",
+
+        "",
+
+        "============================================",
+
+        "SOLAREQUITY - VISION 2030",
+
+        "Clean Energy. Equal Opportunities.",
+
+        "Sustainable Future.",
+
+        "============================================"
+    ])
+
+
+    # Save text report
+
+    (OUTPUT / "summary.txt").write_text(
+
+        report,
+
+        encoding="utf-8"
+    )
+
+
+    # Display results in terminal
+
+    print(report)
+
+    print("\nCOMMUNITY-WISE RESULTS\n")
+
+    for r in rows:
+
+        print(
+
+            f"{r['community']}: "
+
+            f"SEVI = {r['SEVI']:.2f}, "
+
+            f"Funded Panels = {r['funded_panels']}, "
+
+            f"Funding = INR {r['allocated_budget']:,.2f}"
+        )
+
+
+# ============================================================
+# 8. DATA VISUALISATION
+# ============================================================
+
+def make_graphs(rows):
+
+    try:
+
+        import matplotlib
+
+        matplotlib.use("Agg")
+
+        import matplotlib.pyplot as plt
+
+    except ImportError:
+
+        print(
+            "Matplotlib is not installed. "
+            "CSV and TXT reports are still available."
+        )
+
+        return
+
+
+    names = [
+        r["community"]
+        for r in rows
+    ]
+
+
+    # Define graph parameters
+
+    charts = [
+
+        (
+            "SEVI",
+            "Community Energy Vulnerability",
+            "Vulnerability Score / 100"
+        ),
+
+        (
+            "allocated_budget",
+            "Renewable Energy Funding Allocation",
+            "Allocated Funding (INR)"
+        ),
+
+        (
+            "funded_panels",
+            "Funded Solar Panels",
+            "Number of Solar Panels"
+        ),
+
+        (
+            "funded_battery_kwh",
+            "Funded Battery Storage",
+            "Battery Capacity (kWh)"
+        ),
+
+        (
+            "annual_energy_kwh",
+            "Annual Useful Solar Energy",
+            "Electricity Generation (kWh)"
+        ),
+
+        (
+            "annual_savings",
+            "Potential Annual Electricity Savings",
+            "Electricity Savings (INR)"
+        ),
+
+        (
+            "annual_co2_tonnes",
+            "Potential Annual Carbon Reduction",
+            "CO2 Reduction (Tonnes)"
+        )
+    ]
+
+
+    # ========================================================
+    # 9. GENERATE INDIVIDUAL BAR GRAPHS
+    # ========================================================
+
+    for index, (key, title, ylabel) in enumerate(
+
+        charts,
+
+        1
+    ):
+
+        fig, ax = plt.subplots(
+
+            figsize=(9, 5)
+        )
+
+        values = [
+            r[key]
+            for r in rows
+        ]
+
+        ax.bar(
+            names,
+            values
+        )
+
+        ax.set(
+
+            title=title + " (Simulation)",
+
+            ylabel=ylabel
+        )
+
+        ax.tick_params(
+
+            axis="x",
+
+            rotation=15
+        )
+
+        ax.grid(
+
+            axis="y",
+
+            alpha=0.25
+        )
+
+        fig.tight_layout()
+
+        fig.savefig(
+
+            OUTPUT / f"{index:02d}_{key}.png",
+
+            dpi=150
+        )
+
+        plt.close(fig)
+
+
+    # ========================================================
+    # 10. TEN-YEAR CARBON REDUCTION PROJECTION
+    # ========================================================
+
+    years = list(range(11))
+
+    annual = sum(
+
+        r["annual_co2_tonnes"]
+
+        for r in rows
+    )
+
+    carbon_projection = [
+
+        year * annual
+
+        for year in years
+    ]
+
+    fig, ax = plt.subplots(
+
+        figsize=(9, 5)
+    )
+
+    ax.plot(
+
+        years,
+
+        carbon_projection,
+
+        marker="o"
+    )
+
+    ax.set(
+
+        title="Ten-Year Carbon Reduction Projection (Simulation)",
+
+        xlabel="Years After Installation",
+
+        ylabel="Cumulative CO2 Reduction (Tonnes)"
+    )
+
+    ax.grid(alpha=0.25)
+
+    fig.tight_layout()
+
+    fig.savefig(
+
+        OUTPUT / "08_carbon_projection.png",
+
+        dpi=150
+    )
+
+    plt.close(fig)
+
+
+# ============================================================
+# 11. MAIN PROGRAM
+# ============================================================
+
+def main():
+
+    rows = analyse()
+
+    save_reports(rows)
+
+    make_graphs(rows)
+
+    print(
+
+        f"\nResults saved in: {OUTPUT.resolve()}"
+    )
+
+
+if __name__ == "__main__":
+
+    main()
+
+
+# ============================================================
+# END OF SOLAREQUITY LITE
+# ============================================================
